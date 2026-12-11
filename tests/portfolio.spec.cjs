@@ -4,10 +4,12 @@ test('homepage presents projects and a single primary heading', async ({ page })
   await page.goto('/');
   await expect(page).toHaveTitle(/Hélio Conde/);
   await expect(page.locator('h1')).toHaveCount(1);
-  await expect(page.locator('.project-card[data-category]')).toHaveCount(6);
+  await expect(page.locator('.project-card[data-category]')).toHaveCount(7);
   await expect(page.getByRole('heading', { name: 'Slimekeepers: Lost Valley' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Base Studio Pizzas' })).toBeVisible();
   await expect(page.locator('#project-slime').locator('..').locator('.project-tag')).toContainText('Em desenvolvimento');
+  expect((await page.locator('.project-card h3').allTextContents()).slice(0, 3)).toEqual(['Ofertamática', 'Painel de Gestão', 'Base Studio Pizzas']);
+  await expect(page.getByRole('link', { name: 'Testar Ofertamática' })).toHaveAttribute('href', 'https://ofertamatica.com.br/');
   const order = await page.locator('main > section[id]').evaluateAll((els) => els.map((el) => el.id));
   expect(order.slice(0, 2)).toEqual(['home', 'projetos']);
 });
@@ -20,7 +22,7 @@ test('project filters work for games and can reset without hiding unfinished sta
   await expect(page.locator('#project-count')).toHaveText('2 projetos');
   await expect(page.getByRole('heading', { name: 'Slimekeepers: Lost Valley' })).toBeVisible();
   await page.getByRole('button', { name: 'Todos', exact: true }).click();
-  await expect(page.locator('.project-card[data-category]:visible')).toHaveCount(6);
+  await expect(page.locator('.project-card[data-category]:visible')).toHaveCount(7);
 });
 
 test('menu remains keyboard accessible and closes on Escape on mobile', async ({ page }, testInfo) => {
@@ -80,6 +82,7 @@ test('published project screenshots are real assets and load correctly', async (
   await page.goto('/');
   const assets = [
     'base-studio-pizzas.jpg',
+    'painel-fluxo.svg',
     'playwitheliteitem.jpg',
     'ofertamatica.jpg',
     'redream.jpg',
@@ -111,9 +114,9 @@ test('published project screenshots are real assets and load correctly', async (
 test('project screenshots are complete, captions do not obscure them and can be enlarged', async ({ page }) => {
   await page.goto('/');
   const thumbnails = page.locator('.preview-trigger');
-  await expect(thumbnails).toHaveCount(7);
+  await expect(thumbnails).toHaveCount(8);
   const first = thumbnails.first();
-  await expect(first).toHaveAttribute('href', /base-studio-pizzas\.jpg$/);
+  await expect(first).toHaveAttribute('href', /ofertamatica\.jpg$/);
 
   const presentation = await first.evaluate((link) => {
     const img = link.querySelector('img');
@@ -131,10 +134,10 @@ test('project screenshots are complete, captions do not obscure them and can be 
   await first.click();
   const dialog = page.locator('#project-preview-dialog');
   await expect(dialog).toBeVisible();
-  await expect(page.locator('#preview-dialog-title')).toHaveText('Base Studio Pizzas');
-  await expect(page.locator('#preview-dialog-image')).toHaveAttribute('src', /base-studio-pizzas\.jpg$/);
-  await expect(page.locator('#preview-original')).toHaveAttribute('href', /base-studio-pizzas\.jpg$/);
-  await expect(page.locator('#preview-counter')).toHaveText('1 de 7');
+  await expect(page.locator('#preview-dialog-title')).toHaveText('Ofertamática');
+  await expect(page.locator('#preview-dialog-image')).toHaveAttribute('src', /ofertamatica\.jpg$/);
+  await expect(page.locator('#preview-original')).toHaveAttribute('href', /ofertamatica\.jpg$/);
+  await expect(page.locator('#preview-counter')).toHaveText('1 de 8');
   const viewerGeometry = await page.locator('#preview-dialog-image').evaluate(img => {
     const stage = img.closest('.preview-stage').getBoundingClientRect();
     const image = img.getBoundingClientRect();
@@ -151,9 +154,9 @@ test('project screenshots are complete, captions do not obscure them and can be 
   expect(viewerGeometry.imageBottom).toBeLessThanOrEqual(viewerGeometry.stageBottom + 1);
   expect(viewerGeometry.stageBottom).toBeLessThanOrEqual(viewerGeometry.footerTop + 1);
   await page.getByRole('button', { name: 'Visualizar próximo projeto' }).click();
-  await expect(page.locator('#preview-dialog-title')).toHaveText('PlayWithEliteItem');
+  await expect(page.locator('#preview-dialog-title')).toHaveText('Painel de Gestão');
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('#preview-dialog-title')).toHaveText('Base Studio Pizzas');
+  await expect(page.locator('#preview-dialog-title')).toHaveText('Ofertamática');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.locator('body')).not.toHaveClass(/preview-open/);
@@ -178,7 +181,7 @@ test('filtered preview navigation only shows the chosen category', async ({ page
 test('project gallery stays compact with three equal cards per desktop row', async ({ page }, testInfo) => {
   await page.goto('/');
   const cards = page.locator('.projects-grid .project-card');
-  await expect(cards).toHaveCount(6);
+  await expect(cards).toHaveCount(7);
 
   const actual = await cards.evaluateAll(nodes => nodes.map(node => {
     const rect = node.getBoundingClientRect();
@@ -192,7 +195,7 @@ test('project gallery stays compact with three equal cards per desktop row', asy
   }));
   const viewport = testInfo.project.use.viewport.width;
   const expectedColumns = viewport > 1100 ? 3 : viewport > 760 ? 2 : 1;
-  const expectedRows = 6 / expectedColumns;
+  const expectedRows = Math.ceil(actual.length / expectedColumns);
   const rows = [...new Set(actual.map(card => card.top))];
   expect(rows).toHaveLength(expectedRows);
   expect(actual.every(card => card.width > 0 && card.imageHeight > 0)).toBe(true);
@@ -235,7 +238,7 @@ test('project filters stay on one line and preview captions remain compact', asy
     return { height: Math.round(r.height), noteTop: Math.round(note?.top || 0),
       actionTop: Math.round(action?.top || 0) };
   }));
-  expect(captions).toHaveLength(6);
+  expect(captions).toHaveLength(7);
   expect(captions.every(c => c.height <= 48 && Math.abs(c.noteTop - c.actionTop) <= 4)).toBe(true);
 
   await page.getByRole('button', { name: 'Apps', exact: true }).click();
@@ -258,12 +261,12 @@ test('project categories are shareable and keyboard navigable on Pages', async (
   await expect(page.getByRole('button', { name: 'Modding', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Tab');
   await page.getByRole('button', { name: 'Todos', exact: true }).click();
-  await expect(page.locator('.project-card[data-category]:visible')).toHaveCount(6);
+  await expect(page.locator('.project-card[data-category]:visible')).toHaveCount(7);
   await expect(page).not.toHaveURL(/categoria=/);
 });
 
 test('invalid shared category degrades gracefully to all projects', async ({ page }) => {
   await page.goto('/?categoria=anything');
-  await expect(page.locator('.project-card[data-category]:visible')).toHaveCount(6);
+  await expect(page.locator('.project-card[data-category]:visible')).toHaveCount(7);
   await expect(page.getByRole('button', { name: 'Todos', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
